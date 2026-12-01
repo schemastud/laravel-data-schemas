@@ -331,6 +331,12 @@ class JsonSchemaGenerator implements Generator
             return ['anyOf' => [$schema, ['type' => 'null']]];
         }
 
+        if (array_key_exists('const', $schema) && $schema['const'] !== null) {
+            // A pinned value (a `false`/`true` literal type) refuses null whatever its `type` says,
+            // so null joins as its own alternative rather than by widening the type.
+            return ['anyOf' => [$schema, ['type' => 'null']]];
+        }
+
         if (isset($schema['enum']) && ! in_array(null, $schema['enum'], true)) {
             $schema['enum'][] = null;
         }
@@ -374,7 +380,11 @@ class JsonSchemaGenerator implements Generator
 
         $schema = [];
 
-        if (count($info['refs']) > 1 || ($info['refs'] !== [] && ($info['jsonTypes'] !== [] || $info['arrayItemRef'] !== null))) {
+        if (count($info['refs']) > 1
+            || ($info['refs'] !== [] && ($info['jsonTypes'] !== [] || $info['literals'] !== [] || $info['arrayItemRef'] !== null))
+            // A #[DataCollectionOf] collection beside a `false`/`true` literal (DataCollection|false)
+            // keeps both arms; the lone arrayItemRef branch below would drop the literal.
+            || ($info['arrayItemRef'] !== null && $info['literals'] !== [])) {
             // A union admits any member, including overlapping object shapes. A single $ref
             // would discard every other DTO; oneOf would incorrectly reject their overlap.
             $schema['anyOf'] = array_map(fn (string $ref): array => ['$ref' => $ref], $info['refs']);
@@ -382,6 +392,10 @@ class JsonSchemaGenerator implements Generator
 
             if ($types !== []) {
                 $schema['anyOf'][] = ['type' => count($types) === 1 ? $types[0] : $types];
+            }
+
+            foreach ($info['literals'] as $literal) {
+                $schema['anyOf'][] = ['type' => 'boolean', 'const' => $literal];
             }
 
             if ($info['arrayItemRef'] !== null) {
@@ -401,6 +415,23 @@ class JsonSchemaGenerator implements Generator
             $schema['items'] = ['$ref' => $info['arrayItemRef']];
             if ($info['nullable']) {
                 $schema['type'] = ['array', 'null'];
+            }
+        } elseif ($info['literals'] !== []) {
+            // A `false`/`true` literal type is a boolean pinned by `const`. Alone it is exactly that;
+            // beside other types (`string|false|null`) each member is its own arm, since a `type` list
+            // cannot say "false but not true".
+            $arms = array_map(fn (string $type): array => ['type' => $type], array_values(array_unique($info['jsonTypes'])));
+            foreach ($info['literals'] as $literal) {
+                $arms[] = ['type' => 'boolean', 'const' => $literal];
+            }
+            if ($info['nullable']) {
+                $arms[] = ['type' => 'null'];
+            }
+
+            if (count($arms) === 1) {
+                $schema = $arms[0];
+            } else {
+                $schema['anyOf'] = $arms;
             }
         } else {
             $types = $info['jsonTypes'];
@@ -500,7 +531,10 @@ class JsonSchemaGenerator implements Generator
      * (legacy inlined nodes) or an absolute versioned `$id` (opt-in addressable
      * nodes).
      *
-     * @return array{jsonTypes: string[], ref: ?string, refs: list<string>, arrayItemRef: ?string, nullable: bool, optional: bool, lazy: bool, format: ?string}
+     * `literals` holds the value of each `false`/`true` literal-type member (never more than one: PHP
+     * refuses `true|false`, and `bool` is a plain JSON boolean).
+     *
+     * @return array{jsonTypes: string[], literals: list<bool>, ref: ?string, refs: list<string>, arrayItemRef: ?string, nullable: bool, optional: bool, lazy: bool, format: ?string}
      */
     protected function analyzeType(ReflectionProperty $property): array
     {
@@ -512,6 +546,7 @@ class JsonSchemaGenerator implements Generator
         };
 
         $jsonTypes = [];
+        $literals = [];
         $refs = [];
         $arrayItemRef = null;
         $nullable = false;
@@ -562,6 +597,13 @@ class JsonSchemaGenerator implements Generator
             if ($member->isBuiltin()) {
                 if ($name === 'array') {
                     $hasArray = true;
+
+                    continue;
+                }
+                // The literal types pin a value, so they are carried apart from the plain JSON types
+                // and emitted as `{type: boolean, const: <value>}` by generatePropertySchema().
+                if ($name === 'false' || $name === 'true') {
+                    $literals[] = $name === 'true';
 
                     continue;
                 }
@@ -619,6 +661,7 @@ class JsonSchemaGenerator implements Generator
 
         return [
             'jsonTypes' => $jsonTypes,
+            'literals' => $literals,
             'ref' => $refs[0] ?? null,
             'refs' => array_values(array_unique($refs)),
             'arrayItemRef' => $arrayItemRef,
@@ -892,7 +935,7 @@ class JsonSchemaGenerator implements Generator
         return match ($name) {
             'int' => 'integer',
             'float' => 'number',
-            'bool' => 'boolean',
+            'bool', 'false', 'true' => 'boolean',
             'string' => 'string',
             'object' => 'object',
             'iterable' => 'array',

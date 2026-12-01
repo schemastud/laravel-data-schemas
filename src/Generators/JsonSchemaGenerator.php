@@ -382,9 +382,9 @@ class JsonSchemaGenerator implements Generator
 
         if (count($info['refs']) > 1
             || ($info['refs'] !== [] && ($info['jsonTypes'] !== [] || $info['literals'] !== [] || $info['arrayItemRef'] !== null))
-            // A #[DataCollectionOf] collection beside a `false`/`true` literal (DataCollection|false)
-            // keeps both arms; the lone arrayItemRef branch below would drop the literal.
-            || ($info['arrayItemRef'] !== null && $info['literals'] !== [])) {
+            // A #[DataCollectionOf] collection beside another member keeps both arms; the lone
+            // arrayItemRef branch below would drop plain JSON types and boolean literals.
+            || ($info['arrayItemRef'] !== null && ($info['jsonTypes'] !== [] || $info['literals'] !== []))) {
             // A union admits any member, including overlapping object shapes. A single $ref
             // would discard every other DTO; oneOf would incorrectly reject their overlap.
             $schema['anyOf'] = array_map(fn (string $ref): array => ['$ref' => $ref], $info['refs']);

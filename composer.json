@@ -97,6 +97,7 @@
         "docs:examples": "@php tests/regenerate-data-examples.php"
     },
     "suggest": {
+        "illuminate/json-schema": "Required for DataSchema::toJsonSchemaTypes() (laravel/ai and laravel/mcp schemas; ships with Laravel 13)",
         "spatie/typescript-transformer": "^3.3 required when registering the optional MorphUnionTransformer."
     }
 }

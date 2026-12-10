@@ -778,6 +778,12 @@ class JsonSchemaGenerator implements Generator
             );
         }
 
+        // Strict providers reject `title` on an enum def, as on objects, and `enumNames` is a form
+        // hint the LLM-facing contract never carries.
+        if ($this->mode === 'llm_strict') {
+            unset($def['title'], $def['enumNames']);
+        }
+
         $this->defs[$short] = $def;
 
         return '#/$defs/'.$short;

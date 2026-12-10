@@ -26,7 +26,8 @@
     "require-dev": {
         "orchestra/testbench": "^9.0|^10.0|^11.0",
         "phpunit/phpunit": "^11.0|^12.0",
-        "laravel/pint": "^1.0"
+        "laravel/pint": "^1.0",
+        "pestphp/pest": "^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -50,7 +51,11 @@
     "config": {
         "sort-packages": true,
         "allow-plugins": {
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "pestphp/pest-plugin": true
         }
+    },
+    "suggest": {
+        "illuminate/json-schema": "Required for DataSchema::toJsonSchemaTypes() (laravel/ai and laravel/mcp schemas; ships with Laravel 13)"
     }
 }

@@ -148,6 +148,8 @@ class JsonSchemaGenerator implements Generator
                 // vendor keyword is an out-of-band annotation for our own consumers
                 // (x-optional/x-lazy and downstream x-beat/x-ground/x-generate) — never
                 // part of the LLM-facing contract — so strip all of them.
+                // A nullable `$ref` carries its null only as `nullable`, so read it first.
+                $nullable = ($propSchema['nullable'] ?? false) === true;
                 unset($propSchema['examples'], $propSchema['readOnly'], $propSchema['nullable']);
 
                 foreach (array_keys($propSchema) as $key) {
@@ -156,7 +158,7 @@ class JsonSchemaGenerator implements Generator
                     }
                 }
 
-                if (! in_array($name, $required, true)) {
+                if ($nullable || ! in_array($name, $required, true)) {
                     $propSchema = $this->makeNullable($propSchema);
                 }
 
@@ -452,6 +454,11 @@ class JsonSchemaGenerator implements Generator
             'title' => $short,
             'enum' => array_map(fn (BackedEnum $case) => $case->value, $enumClass::cases()),
         ];
+
+        // Strict providers reject `title`, as on objects.
+        if ($this->mode === 'llm_strict') {
+            unset($this->defs[$short]['title']);
+        }
 
         return $short;
     }

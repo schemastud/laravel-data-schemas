@@ -111,6 +111,26 @@ php artisan schemas:generate --output=storage/schemas
 }
 ```
 
+## laravel/ai and laravel/mcp schemas
+
+`DataSchema::toJsonSchemaTypes()` turns a Data class into the `Illuminate\JsonSchema` types that laravel/ai (structured output and tools) and laravel/mcp return from `schema()`:
+
+```php
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Rushing\LaravelDataSchemas\DataSchema;
+
+public function schema(JsonSchema $schema): array
+{
+    return DataSchema::toJsonSchemaTypes(PairingSuggestionData::class);
+}
+```
+
+It is built from the strict LLM schema (`forLlmStrict()`). Every property is required, and a property that would be optional is nullable instead. Nested Data classes and enums are inlined. The result is accepted by OpenAI strict structured output once laravel/ai closes `additionalProperties` on each object.
+
+`DataSchema::strict(Foo::class)` returns that schema as an array.
+
+The bridge needs `illuminate/json-schema`, which ships with Laravel 13. A recursive Data class (one that contains itself) can't be inlined, so it throws an `InvalidArgumentException` naming the property.
+
 ## Configuration
 
 The `config/data-schemas.php` file provides extensive configuration options:

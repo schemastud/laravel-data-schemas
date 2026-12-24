@@ -72,6 +72,7 @@ class SchemaCheckRetiredOptionalTest extends TestCase
             $other['properties']['name']['type'] = 'integer';
         }
         $registry->register($other);
+
         return $this->hashes();
     }
 
@@ -83,6 +84,7 @@ class SchemaCheckRetiredOptionalTest extends TestCase
             $hashes[$file->getFilename()] = hash_file('sha256', $file->getPathname());
         }
         ksort($hashes);
+
         return $hashes;
     }
 }

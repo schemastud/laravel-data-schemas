@@ -67,14 +67,23 @@ class InertOptionalRemovalTest extends TestCase
     {
         $registry = $this->createMock(SchemaRegistry::class);
         $registry->method('get')->willReturn($frozen);
+
         return new class($registry, new JsonSchemaGenerator, [], $current) extends SchemaDriftGuard
         {
             public function __construct(SchemaRegistry $registry, JsonSchemaGenerator $generator, array $paths, private array $current)
             {
                 parent::__construct($registry, $generator, $paths);
             }
-            public function discover(): array { return ['OptionalFixture']; }
-            public function project(string $class): array { return $this->current; }
+
+            public function discover(): array
+            {
+                return ['OptionalFixture'];
+            }
+
+            public function project(string $class): array
+            {
+                return $this->current;
+            }
         };
     }
 }

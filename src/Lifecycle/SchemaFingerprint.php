@@ -247,6 +247,7 @@ class SchemaFingerprint
                 if ($context === 'schema' && $key === 'x-optional') {
                     continue;
                 }
+
                 return false;
             }
             $child = 'data';
@@ -265,6 +266,7 @@ class SchemaFingerprint
                 return false;
             }
         }
+
         // Removing the retired key is allowed; adding it, or anything else, is not.
         return array_diff_key($current, $frozen) === [];
     }
